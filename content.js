@@ -7,7 +7,8 @@ const updateButton = () => {
   const btn = document.getElementById(BUTTON_ID);
   if (!btn) return;
   const label = chatOnLeft ? '將聊天室移到右側' : '將聊天室移到左側';
-  btn.textContent = chatOnLeft ? '⬅' : '⮕';
+  // \uFE0E：避免箭頭被顯示成彩色 emoji
+  btn.textContent = chatOnLeft ? '◀\uFE0E' : '▶\uFE0E';
   btn.title = label;
   btn.setAttribute('aria-label', label);
 };
@@ -33,10 +34,11 @@ const injectButton = () => {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 40px;
+    width: 48px;
     height: 3.2rem;
     margin-right: 8px;
-    border-radius: 40vm;
+    border: none;
+    border-radius: 9999px;
     background-color: #2f2f35;
     color: white;
     font-weight: bold;
