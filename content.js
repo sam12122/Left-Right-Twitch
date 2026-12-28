@@ -1,164 +1,66 @@
-// 1. 注入 CSS (已將原本的 force-swap 改為 bttv-swap-chat 並整合你提供的樣式)
-const style = document.createElement('style');
-style.id = 'bttv-replicated-swap';
-style.innerHTML = `
-.bttv-swap-chat {
-  .right-column {
-    order: 1;
-  }
+const STORAGE_KEY = 'chatOnLeft';
+const BUTTON_ID = 'lrt-toggle';
 
-  .twilight-main {
-    order: 2;
-  }
+let chatOnLeft = false;
 
-  .side-nav,
-  div:has(> .side-nav),
-  div:has(> seventv-container > .side-nav) {
-    order: 3;
-
-    .collapse-toggle {
-      transform: rotate(180deg);
-    }
-  }
-
-  /* Restore channel content and player size */
-  .channel-root__right-column.channel-root__right-column--expanded:not(.channel-root__right-column--home) {
-    position: relative !important;
-    transform: none !important;
-  }
-
-  .channel-root__right-column.channel-root__right-column--home {
-    display: none !important;
-  }
-
-  div:has(> .channel-root) > .persistent-player {
-    width: 100%;
-  }
-
-  .channel-root__player--with-chat {
-    width: 100% !important;
-  }
-
-  .channel-info-content {
-    width: 100% !important;
-  }
-
-  /* Toggle Visibility Arrows */
-  .side-nav__toggle-visibility {
-    right: unset;
-    left: -2.5rem;
-    transform: rotate(-180deg);
-  }
-
-  .side-nav--collapsed .side-nav__toggle-visibility {
-    transform: rotate(180deg);
-  }
-
-  .right-column__toggle-visibility {
-    left: 1rem;
-    transform: rotate(180deg);
-
-    div[role='tooltip'] {
-      display: none !important;
-    }
-  }
-
-  .right-column--collapsed .right-column__toggle-visibility {
-    transform: rotate(-180deg);
-  }
-
-  /* Theatre Mode */
-  .persistent-player--theatre,
-  .channel-page__video-player--theatre-mode {
-    left: auto !important;
-    right: 0;
-  }
-
-  .right-column__toggle-visibility {
-    z-index: 1000 !important;
-  }
-
-  /* order overrides z-index when auto on Firefox, which breaks the settings popout */
-  .right-column {
-    z-index: 3 !important;
-
-    &.right-column--theatre {
-      z-index: 3001 !important;
-      right: unset !important;
-    }
-  }
-
-  /* flips direction on squad streams */
-  .multi-stream-player-layout {
-    flex-direction: row-reverse;
-  }
-
-  /* chat settings */
-  .channel-root__right-column div[data-a-target='chat-settings-balloon'] {
-    margin-right: -25.3rem !important;
-  }
-}
-
-`;
-document.head.appendChild(style);
-
-// 2. 建立按鈕與邏輯
-const injectButtonToHeader = () => {
-  const headerRight = document.querySelector('[data-target="channel-header-right"]');
-  if (!headerRight || document.getElementById('twitch-swap-native-btn')) return;
-
-  const btnContainer = document.createElement('div');
-  btnContainer.className = 'Layout-sc-1xcs6mc-0 gWaIYG';
-  btnContainer.id = 'twitch-swap-native-btn';
-
-  const btn = document.createElement('button');
-  btn.className = 'ScCoreButton-sc-ocjdkq-0 yezmM';
-  btn.innerText = "⮕";
-  btn.style.cssText = `
-        background-color: #2f2f35;
-        color: white;
-        margin-right: 8px;
-        padding: 0 10px;
-        height: 3.2rem;
-        font-weight: bold;
-        border-radius: 40vm;
-        width: 40px;
-    `;
-
-  // 讀取快取狀態
-  //chrome.storage.local.get(['bttvSwap'], (res) => {
-  //    const isActive = res.bttvSwap || false;
-  //    toggleClasses(isActive);
-  //});
-
-  const toggleClasses = (active) => {
-    if (active) {
-      document.body.classList.add('bttv-swap-chat');
-      btn.innerText = '⬅';
-    } else {
-      document.body.classList.remove('bttv-swap-chat');
-      btn.innerText = '⮕';
-    }
-  };
-
-  btn.onclick = () => {
-    // 這邊實作你要求的切換功能
-    const willBeActive = !document.body.classList.contains('bttv-swap-chat');
-    toggleClasses(willBeActive);
-
-    // 儲存狀態並觸發 Resize 讓播放器重新計算寬度
-    chrome.storage.local.set({ bttvSwap: willBeActive });
-    window.dispatchEvent(new Event('resize'));
-  };
-
-  btnContainer.appendChild(btn);
-  headerRight.insertBefore(btnContainer, headerRight.firstChild);
+const updateButton = () => {
+  const btn = document.getElementById(BUTTON_ID);
+  if (!btn) return;
+  const label = chatOnLeft ? '將聊天室移到右側' : '將聊天室移到左側';
+  btn.textContent = chatOnLeft ? '⬅' : '⮕';
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
 };
 
-// 3. 監控頁面變動
-const observer = new MutationObserver(() => {
-  injectButtonToHeader();
-});
-observer.observe(document.body, { childList: true, subtree: true });
+const applyPosition = (left) => {
+  chatOnLeft = left;
+  document.documentElement.dataset.lrtChat = left ? 'left' : 'right';
+  updateButton();
+  // 讓播放器重新計算寬度
+  window.dispatchEvent(new Event('resize'));
+};
 
-injectButtonToHeader();
+const injectButton = () => {
+  if (document.getElementById(BUTTON_ID)) return;
+  const header = document.querySelector('[data-target="channel-header-right"]');
+  if (!header) return;
+
+  const btn = document.createElement('button');
+  btn.id = BUTTON_ID;
+  btn.type = 'button';
+  btn.style.cssText = `
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 3.2rem;
+    margin-right: 8px;
+    border-radius: 40vm;
+    background-color: #2f2f35;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+  `;
+  btn.addEventListener('click', () => {
+    applyPosition(!chatOnLeft);
+    chrome.storage.local.set({ [STORAGE_KEY]: chatOnLeft });
+  });
+
+  header.prepend(btn);
+  updateButton();
+};
+
+// 還原上次的位置
+chrome.storage.local.get(STORAGE_KEY, (res) => applyPosition(Boolean(res[STORAGE_KEY])));
+
+// 工具列圖示或其他分頁切換時同步
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes[STORAGE_KEY]) return;
+  const left = Boolean(changes[STORAGE_KEY].newValue);
+  if (left !== chatOnLeft) applyPosition(left);
+});
+
+// Twitch 換頁會重建標題列，按鈕不見時補回去
+new MutationObserver(injectButton).observe(document.body, { childList: true, subtree: true });
+injectButton();

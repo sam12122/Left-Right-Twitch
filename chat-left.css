@@ -1,0 +1,50 @@
+/* 聊天室在左側時，content.js 會在 <html> 加上 data-lrt-chat="left" */
+
+/* 整列反轉：聊天室 | 主畫面 | 側邊欄 */
+html[data-lrt-chat="left"] div:has(> .twilight-main) {
+  flex-direction: row-reverse;
+}
+
+html[data-lrt-chat="left"] {
+  /* Twitch 會把聊天室從右側滑入，改成正常佔位 */
+  .channel-root__right-column--expanded {
+    position: relative !important;
+    transform: none !important;
+  }
+
+  /* 頻道首頁分頁不顯示聊天室 */
+  .channel-root__right-column--home {
+    display: none !important;
+  }
+
+  /* 聊天室已自己佔位，主畫面不必再預留寬度 */
+  .channel-root__player--with-chat,
+  .channel-info-content,
+  div:has(> .channel-root) > .persistent-player:not(.persistent-player--theatre) {
+    width: 100% !important;
+  }
+
+  /* 劇院模式：聊天室貼左，播放器貼右 */
+  .right-column--theatre {
+    inset-inline: 0 auto !important;
+  }
+
+  .persistent-player--theatre {
+    inset-inline: auto 0 !important;
+  }
+
+  /* 收合按鈕：箭頭左右鏡射，並留在畫面內 */
+  .right-column__toggle-visibility,
+  .side-nav__toggle-visibility,
+  .side-nav .collapse-toggle {
+    scale: -1 1;
+  }
+
+  .right-column--collapsed .right-column__toggle-visibility {
+    left: 1rem !important;
+  }
+
+  .side-nav__toggle-visibility {
+    inset-inline: -2.5rem auto;
+  }
+}

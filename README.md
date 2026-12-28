@@ -1,7 +1,7 @@
 ﻿# Left-Right-Twitch
 Move Twitch chat to the left of the video player with this Chrome extension
 
-A lightweight standalone version of the 'Left Chat' feature from BetterTTV  
+Inspired by the 'Left Chat' feature in BetterTTV (not affiliated)  
 https://github.com/night/betterttv
 <img width="389" height="64" alt="image" src="https://github.com/user-attachments/assets/e33630c1-b336-47c4-93a0-4acc84f189db" />
 
