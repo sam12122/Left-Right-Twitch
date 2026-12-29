@@ -1,7 +1,22 @@
-const STORAGE_KEY = 'chatOnLeft';
+const KEY_PREFIX = 'left:';
 const BUTTON_ID = 'lrt-toggle';
 
+// 網址第一段不是頻道名稱的頁面
+const NON_CHANNEL = new Set([
+  '', 'directory', 'settings', 'subscriptions', 'inventory', 'drops', 'wallet',
+  'search', 'downloads', 'jobs', 'turbo', 'prime', 'p', 'friends', 'following',
+]);
+
+const leftChannels = new Set(); // 聊天室放左側的頻道
+let channel = null;
 let chatOnLeft = false;
+
+// /名稱、/名稱/video/123、/moderator/名稱 都算同一個頻道；/videos/123 共用 "videos"
+const getChannel = () => {
+  const [first = '', second = ''] = location.pathname.toLowerCase().split('/').filter(Boolean);
+  const name = ['moderator', 'popout', 'u'].includes(first) ? second : first;
+  return NON_CHANNEL.has(name) ? null : name;
+};
 
 const updateButton = () => {
   const btn = document.getElementById(BUTTON_ID);
@@ -13,12 +28,27 @@ const updateButton = () => {
   btn.setAttribute('aria-label', label);
 };
 
-const applyPosition = (left) => {
+const applyPosition = () => {
+  const left = leftChannels.has(channel);
+  if (left === chatOnLeft) return;
   chatOnLeft = left;
   document.documentElement.dataset.lrtChat = left ? 'left' : 'right';
   updateButton();
   // 讓播放器重新計算寬度
   window.dispatchEvent(new Event('resize'));
+};
+
+// 只改目前頻道的位置，並只儲存這個頻道
+const toggle = () => {
+  if (!channel) return;
+  const key = KEY_PREFIX + channel;
+  if (leftChannels.delete(channel)) {
+    chrome.storage.local.remove(key);
+  } else {
+    leftChannels.add(channel);
+    chrome.storage.local.set({ [key]: true });
+  }
+  applyPosition();
 };
 
 const injectButton = () => {
@@ -44,25 +74,41 @@ const injectButton = () => {
     font-weight: bold;
     cursor: pointer;
   `;
-  btn.addEventListener('click', () => {
-    applyPosition(!chatOnLeft);
-    chrome.storage.local.set({ [STORAGE_KEY]: chatOnLeft });
-  });
+  btn.addEventListener('click', toggle);
 
   header.prepend(btn);
   updateButton();
 };
 
-// 還原上次的位置
-chrome.storage.local.get(STORAGE_KEY, (res) => applyPosition(Boolean(res[STORAGE_KEY])));
+// Twitch 換頻道不會重新載入頁面，所以網址變了就套用該頻道的位置；
+// 標題列也可能被重建，按鈕不見時補回去
+const refresh = () => {
+  channel = getChannel();
+  applyPosition();
+  injectButton();
+};
 
-// 工具列圖示或其他分頁切換時同步
+// 其他分頁改了同一個頻道時同步
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes[STORAGE_KEY]) return;
-  const left = Boolean(changes[STORAGE_KEY].newValue);
-  if (left !== chatOnLeft) applyPosition(left);
+  if (area !== 'local') return;
+  for (const [key, { newValue }] of Object.entries(changes)) {
+    if (!key.startsWith(KEY_PREFIX)) continue;
+    const name = key.slice(KEY_PREFIX.length);
+    if (newValue) leftChannels.add(name);
+    else leftChannels.delete(name);
+  }
+  applyPosition();
 });
 
-// Twitch 換頁會重建標題列，按鈕不見時補回去
-new MutationObserver(injectButton).observe(document.body, { childList: true, subtree: true });
-injectButton();
+// 點工具列圖示
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg === 'toggle') toggle();
+});
+
+chrome.storage.local.get(null, (items) => {
+  for (const key of Object.keys(items)) {
+    if (key.startsWith(KEY_PREFIX)) leftChannels.add(key.slice(KEY_PREFIX.length));
+  }
+  refresh();
+  new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true });
+});

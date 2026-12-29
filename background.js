@@ -1,5 +1,5 @@
-// 點工具列圖示時切換；content.js 會監聽 storage 變動並套用
-chrome.action.onClicked.addListener(async () => {
-  const { chatOnLeft } = await chrome.storage.local.get('chatOnLeft');
-  await chrome.storage.local.set({ chatOnLeft: !chatOnLeft });
+// 點工具列圖示時，切換目前分頁那個頻道的聊天室位置
+chrome.action.onClicked.addListener((tab) => {
+  // 不是 Twitch 的分頁沒有接收端，忽略錯誤
+  chrome.tabs.sendMessage(tab.id, 'toggle').catch(() => {});
 });
